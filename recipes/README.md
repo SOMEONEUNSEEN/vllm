@@ -52,3 +52,26 @@ source (vllm-project/recipes#1095).
 A pull request that changes this directory gets the `recipe` label and a
 comment linking its own preview deployment, rebuilt a few minutes after each
 push.
+
+## Maintaining v0.34.0 recipes on the fork
+
+In `SOMEONEUNSEEN/vllm`, start from `codex/recipes/v0.34.0` and target that
+branch with changes confined to `recipes/`. Keep runtime changes on their usual
+branches. A fix that also applies to `main` needs a separate change there.
+The fork's read-only check validates the candidate directory with the
+renderer and overlays pinned to the current v0.34.0 recipe revision.
+Merging a change does not publish a revision or modify earlier links.
+
+For a local check, use the Recipes controller checkout pinned by
+[`recipes-maintenance.yml`](../.github/workflows/recipes-maintenance.yml).
+Run the following from that checkout with dependencies installed in both
+the controller and a clean renderer checkout at the commit recorded in
+the selected `manifest.json`. Adjust the two local paths for your machine.
+
+```bash
+controller="$PWD"
+revision=$(node -p "require('./versions/catalog.json').channels['v0.34.0'].current")
+cd ~/recipes-renderer
+node "$controller/scripts/validate-source.mjs" --source vllm \
+    --dir ~/vllm/recipes --release-dir "$controller/versions/$revision"
+```
