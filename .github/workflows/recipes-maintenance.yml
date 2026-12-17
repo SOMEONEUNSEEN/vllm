@@ -1,0 +1,43 @@
+name: Recipe maintenance
+
+on:
+  pull_request:
+    branches: ['codex/recipes/v0.34.0']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    if: github.repository == 'SOMEONEUNSEEN/vllm'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Require a recipes-only change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/files" |
+            jq -e --argjson count "$CHANGED" '
+              add | length == $count and all(.[];
+                (.filename | startswith("recipes/")) and
+                (.previous_filename // .filename | startswith("recipes/"))
+              )'
+
+  validate:
+    needs: scope
+    uses: SOMEONEUNSEEN/recipes/.github/workflows/validate-recipes.yml@08a65dcf59560308f8568d33163778b11fbc447e
+    with:
+      source: vllm
+      path: recipes
+      recipe-version: v0.34.0
+      renderer-repo: SOMEONEUNSEEN/recipes
+      renderer-ref: codex/recipe-versions
